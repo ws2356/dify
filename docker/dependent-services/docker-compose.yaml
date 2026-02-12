@@ -1,0 +1,46 @@
+# This file is for dependent services that are not part of the core Dify stack,
+# but can be useful for extending Dify's capabilities.
+#
+# To use these services, run docker-compose with this file included:
+# docker-compose -f docker-compose.yaml -f docker/dependent-services/docker-compose.yaml up -d
+#
+# Services defined here will be on the same network as the core Dify services.
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: always
+    container_name: ollama
+    pull_policy: always
+    # To enable GPU support, uncomment the following lines.
+    # Make sure you have nvidia-container-toolkit installed.
+    # For more info, see https://github.com/NVIDIA/nvidia-docker
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - ssrf_proxy_network
+      - default
+
+# 辅助服务：专门负责下载模型，下载完后自动退出
+  ollama-pull-model:
+    image: curlimages/curl:latest
+    container_name: ollama-pull-model
+    depends_on:
+      - ollama
+    # 逻辑：等待 ollama 服务就绪后，通过 API 发送下载请求
+    command: >
+      http://ollama:11434/api/pull -d '{"name": "bge-m3"}'
+    networks:
+      - default
+
+volumes:
+  ollama_data: {}
